@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SketchAI</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            background: #000000;
+        }
+
+        .container {
+            width: min(1100px, 96vw);
+            height: 100%;
+            padding: clamp(16px, 2.5vh, 28px);
+            text-align: center;
+            background: linear-gradient(145deg, #f8faff 0%, #e9efff 100%);
+            border: 1px solid rgba(214, 225, 255, 0.7);
+            border-radius: 22px;
+            box-shadow: 0 24px 70px rgba(9, 18, 45, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 0;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            color: #111b36;
+            font-size: clamp(1.65rem, 3vw, 2.15rem);
+            letter-spacing: -0.045em;
+        }
+
+        .subtitle {
+            color: #66718b;
+            margin: 0 0 18px;
+            font-size: 0.96rem;
+        }
+
+        .canvas-wrap {
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            position: relative;
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #303957;
+            border-radius: 15px;
+            background: #100129;
+            box-shadow: 0 12px 28px rgba(22, 29, 59, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+            cursor: crosshair;
+            display: block;
+            margin: auto;
+            touch-action: none;
+        }
+
+        .buttons {
+            width: 100%;
+            gap: 8px;
+            margin-top: 14px;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            min-height: 44px;
+            padding: 11px 17px;
+            margin: 0;
+            border: 1px solid #d8deec;
+            border-radius: 11px;
+            cursor: pointer;
+            font: 600 14px/1 Arial, sans-serif;
+            color: #303a52;
+            background: #fff;
+            box-shadow: 0 2px 5px rgba(26, 39, 75, 0.06);
+            transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+        }
+
+        #clearBtn {
+            color: #9c3444;
+            border-color: #f0d5dc;
+            background: #fff8fa;
+        }
+
+        #analyzeBtn {
+            padding-inline: 21px;
+            border-color: #365bd6;
+            background: linear-gradient(135deg, #5278f5, #3758d3);
+            color: #fff;
+            box-shadow: 0 5px 14px rgba(61, 91, 211, 0.28);
+        }
+
+        button:not(:disabled):hover {
+            transform: translateY(-2px);
+            border-color: #a9b9e9;
+            box-shadow: 0 7px 16px rgba(26, 39, 75, 0.13);
+        }
+
+        #analyzeBtn:not(:disabled):hover {
+            border-color: #2949bd;
+            background: linear-gradient(135deg, #4268ed, #2e4fc8);
+            box-shadow: 0 8px 20px rgba(61, 91, 211, 0.36);
+        }
+
+        button:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+        button:focus-visible, #colorPicker:focus-visible {
+            outline: 3px solid rgba(76, 112, 235, 0.35);
+            outline-offset: 2px;
+        }
+        button:disabled {
+            cursor: not-allowed;
+            color: #aab1c0;
+            background: #f0f2f7;
+            box-shadow: none;
+        }
+        .button-icon {
+            width: 16px;
+            height: 16px;
+            margin-right: 7px;
+            vertical-align: -3px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #result {
+            margin: 12px 0;
+        }
+
+        #analysisModal {
+            width: min(420px, calc(100vw - 32px));
+            border: 0;
+            border-radius: 18px;
+            padding: 28px 24px 20px;
+            color: #222;
+            text-align: center;
+            box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+        }
+
+        #analysisModal::backdrop { background: rgba(127, 134, 146, 0.55); }
+        #analysisModal h2 { margin: 0 0 14px; }
+        #loadingState p { margin: 8px 0; }
+        #loadingState .loading-detail { color: #687080; font-size: 14px; }
+        .not-found-reaction { margin: 8px 0; color: #5d6470; }
+        .not-found-reaction[hidden] { display: none; }
+        .not-found-emoji { display: block; margin-bottom: 8px; font-size: 52px; }
+
+        .loading-spinner {
+            width: 38px;
+            height: 38px;
+            margin: 0 auto 14px;
+            border: 4px solid #dcecf0;
+            border-top-color: #2589a5;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .modal-close { margin-top: 12px; padding: 9px 22px; background: #222; color: white; }
+
+        .busy-reaction {
+            flex: 0 0 auto;
+            margin-top: 2px;
+            color: #5d6470;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+
+        .busy-reaction[hidden] { display: none; }
+
+        .busy-reaction svg {
+            display: block;
+            width: 112px;
+            height: 74px;
+            margin: 0 auto 2px;
+        }
+
+        .color-control {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            min-height: 44px;
+            padding: 5px 12px;
+            border: 1px solid #d8deec;
+            border-radius: 11px;
+            background: rgba(255, 255, 255, 0.8);
+            color: #59647c;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        #colorPicker {
+            width: 42px;
+            height: 38px;
+            padding: 3px;
+            border: 2px solid #fff;
+            border-radius: 7px;
+            background: #fff;
+            box-shadow: 0 0 0 1px #cbd3e4;
+            cursor: pointer;
+        }
+
+        #eraseBtn.active {
+            color: #fff;
+            border-color: #4c5fc2;
+            background: #515fb8;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            button { transition: none; }
+        }
+
+        @media (max-height: 520px) {
+            h1 { font-size: 1.25em; }
+            .subtitle { margin-bottom: 6px; }
+            button { padding: 8px 14px; }
+        }
+
+        @media (max-width: 600px) {
+            .container { width: 100%; border-radius: 0; }
+        }
+    </style>
+</head>
+
+<body>
+    {% csrf_token %}
+
+    <div class="container">
+
+        <h1>🎨 SketchAI</h1>
+
+        <p class="subtitle">
+            Draw something and let AI guess what it is
+        </p>
+
+        <div class="canvas-wrap">
+            <canvas id="canvas" width="1000" height="700"></canvas>
+        </div>
+
+        <div class="buttons">
+            <label class="color-control" for="colorPicker">
+                Brush color
+                <input id="colorPicker" type="color" value="#000000" aria-label="Brush color">
+            </label>
+            <button id="eraseBtn" type="button" aria-pressed="false">
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-6 6H7l-3-4Z"/><path d="m12 8 7 7M3 21h18"/></svg>Eraser
+            </button>
+            <button id="undoBtn" type="button" disabled>
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-2"/></svg>Undo
+            </button>
+            <button id="clearBtn">
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                🗑 Clear
+            </button>
+
+            <button id="analyzeBtn">
+                <svg class="button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 13.8 9.2 20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg>
+                 Analyze Drawing
+            </button>
+        </div>
+
+        <dialog id="analysisModal" aria-labelledby="modalTitle">
+            <h2 id="modalTitle">SketchAI is thinking</h2>
+            <div id="loadingState" role="status" aria-live="polite">
+                <div class="loading-spinner" aria-hidden="true"></div>
+                <p>AI is figuring it out…</p>
+                <p class="loading-detail">Reaching Gemini. Please hold your doodle.</p>
+            </div>
+            <h2 id="result" aria-live="polite"></h2>
+            <div id="notFoundReaction" class="not-found-reaction" role="status" aria-live="polite" hidden>
+                <span class="not-found-emoji" aria-hidden="true">🤖😵‍💫</span>
+                Sorry, my circuits got confused. Better luck next doodle!
+            </div>
+            <div id="busyReaction" class="busy-reaction" role="img" aria-label="A confused robot says it is buffering" hidden>
+            <svg viewBox="0 0 150 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M88 8h51a7 7 0 0 1 7 7v25a7 7 0 0 1-7 7h-16l-9 9v-9H88a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7Z" fill="#fff2c7" stroke="#292d36" stroke-width="3" stroke-linejoin="round"/>
+                <text x="113" y="31" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#292d36">NOPE!</text>
+                <rect x="30" y="34" width="66" height="49" rx="14" fill="#b9e7f2" stroke="#292d36" stroke-width="3"/>
+                <path d="M63 34V25" stroke="#292d36" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="63" cy="21" r="5" fill="#ffca5c" stroke="#292d36" stroke-width="2"/>
+                <rect x="40" y="46" width="46" height="22" rx="8" fill="#fff" stroke="#292d36" stroke-width="2.5"/>
+                <path d="M51 57h1m20 0h1" stroke="#292d36" stroke-width="5" stroke-linecap="round"/>
+                <path d="M54 76q9-8 18 0" fill="none" stroke="#292d36" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="m24 49-8-5m8 15H12m13 10-7 6" stroke="#ff806b" stroke-width="3" stroke-linecap="round"/>
+                <path d="M38 84h50" stroke="#292d36" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            My neurons are buffering… try me again in a sec!
+            </div>
+            <button id="closeModalBtn" class="modal-close" type="button">Close</button>
+        </dialog>
+
+    </div>
+
+    <script src="/static/script.js?v=6"></script>
+
+</body>
+</html>
